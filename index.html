@@ -820,7 +820,37 @@
     }
 
     #gta-fx-overlay {
-      background: rgba(0, 0, 0, 0.62);
+      background: rgba(0, 0, 0, 0.82);
+      font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    .capture-media-frame {
+      width: min( min(78vw, 360px), 42vh);
+      height: min( min(78vw, 360px), 42vh);
+      border-radius: 20px;
+      overflow: hidden;
+      border: 3px solid rgba(255,255,255,.8);
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+      background: rgba(0,0,0,.35);
+      margin-bottom: 1rem;
+    }
+    .capture-media-frame img, .capture-media-frame iframe {
+      width: 100%; height: 100%; display: block; object-fit: cover; border: 0;
+    }
+    #brainrot-kill-overlay {
+      background: radial-gradient(circle at center, rgba(126,34,206,.94), rgba(8,8,20,.97));
+    }
+    #lightning-overlay {
+      position: fixed; inset: 0; z-index: 90; pointer-events: none;
+      opacity: 0; display: grid; place-items: center;
+      background: radial-gradient(circle, rgba(147,197,253,.2), transparent 58%);
+    }
+    #lightning-overlay.active { animation: lightningFlash .72s ease-out forwards; }
+    #lightning-overlay svg { width: min(90vw, 700px); height: 90vh; filter: drop-shadow(0 0 14px #60a5fa) drop-shadow(0 0 34px #fff); }
+    @keyframes lightningFlash {
+      0% { opacity: 0; } 12% { opacity: 1; } 24% { opacity: .15; } 38% { opacity: .95; }
+      55% { opacity: .25; } 70% { opacity: .75; } 100% { opacity: 0; }
     }
 
     #brainrot-toast {
@@ -935,6 +965,28 @@
     </div>
     <div class="font-display" style="font-size:1.75rem;font-weight:900;color:#f9a8d4;">SAD CAT MOMENT</div>
     <div id="sad-cat-caption" style="font-size:0.85rem;color:#ffffff;margin-top:0.3rem;">Meow... why did you eat my piece?!</div>
+  </div>
+
+  <!-- Random cat capture transition -->
+  <div id="cat-capture-overlay" class="overlay-backdrop" aria-hidden="true" style="background:radial-gradient(circle at center,rgba(131,24,67,.94),rgba(15,23,42,.97));">
+    <div class="capture-media-frame"><img id="cat-capture-image" alt="Random funny cat reaction" referrerpolicy="no-referrer"></div>
+    <div class="font-display" style="font-size:1.8rem;font-weight:900;color:#f9a8d4;">MEOW! ELIMINATED</div>
+    <div id="cat-capture-caption" style="font-size:1rem;font-weight:900;color:#fff;margin-top:.4rem;">PAWN ELIMINATED</div>
+  </div>
+
+  <!-- Random brainrot GIF capture transition -->
+  <div id="brainrot-kill-overlay" class="overlay-backdrop" aria-hidden="true">
+    <div class="capture-media-frame"><iframe id="brainrot-kill-gif" title="Random brainrot reaction GIF" allow="autoplay; fullscreen" loading="eager"></iframe></div>
+    <div class="font-display" style="font-size:1.8rem;font-weight:1000;color:#f0abfc;text-shadow:0 3px 0 #701a75;">BRAINROT ELIMINATION</div>
+    <div id="brainrot-kill-caption" style="font-size:1rem;font-weight:900;color:#fff;margin-top:.4rem;">PAWN ELIMINATED 💀</div>
+  </div>
+
+  <div id="lightning-overlay" aria-hidden="true">
+    <svg viewBox="0 0 700 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M380 0 L250 260 L355 245 L180 560 L315 510 L270 900 L470 490 L360 520 L520 220 L405 250 Z" fill="#fff" stroke="#93c5fd" stroke-width="13" stroke-linejoin="round"/>
+      <path d="M100 80 L55 210 L115 195 L40 340" fill="none" stroke="#dbeafe" stroke-width="9" stroke-linecap="round"/>
+      <path d="M600 300 L545 420 L610 405 L530 560" fill="none" stroke="#dbeafe" stroke-width="9" stroke-linecap="round"/>
+    </svg>
   </div>
 
   <!-- GTA Random Special Effect Overlay -->
@@ -1671,7 +1723,15 @@
       clearTimeout(overlayTimer);
       document.getElementById('amongus-kill-overlay').classList.remove('active');
       document.getElementById('sad-cat-overlay').classList.remove('active');
+      document.getElementById('cat-capture-overlay').classList.remove('active');
+      document.getElementById('brainrot-kill-overlay').classList.remove('active');
       document.getElementById('gta-fx-overlay').classList.remove('active');
+      document.getElementById('lightning-overlay').classList.remove('active');
+    }
+
+    function pieceDisplayName(piece) {
+      const names = { p: 'PAWN', n: 'KNIGHT', b: 'BISHOP', r: 'ROOK', q: 'QUEEN', k: 'KING' };
+      return names[(piece && piece.type || 'p').toLowerCase()] || 'PIECE';
     }
 
     function triggerCaptureFX(sqEl, attacker, victim, theme) {
@@ -1680,25 +1740,18 @@
       wrapper.classList.remove('shake-board');
       void wrapper.offsetWidth;
       wrapper.classList.add('shake-board');
+      const eliminated = `${pieceDisplayName(victim)} ELIMINATED`;
 
       if (theme === 'gta') {
-        const options = [
-          { title: 'WASTED', color: '#ef4444', sub: 'Piece Flatlined on the Streets', stars: false, tag: 'WASTED' },
-          { title: 'BUSTED', color: '#38bdf8', sub: 'LSPD Took Your Piece Down', stars: false, tag: 'BUSTED' },
-          { title: 'MISSION PASSED', color: '#facc15', sub: 'RESPECT +', stars: false, tag: 'RESPECT' },
-          { title: 'WANTED', color: '#f97316', sub: '5-Star Heat Level Unlocked', stars: true, tag: 'WANTED' }
-        ];
-        const pick = options[Math.floor(Math.random() * options.length)];
-        sfx.playCapture('gta', pick.tag);
+        sfx.playCapture('gta', 'WASTED');
         spawnParticles(sqEl, 'gta');
-
         const ov = document.getElementById('gta-fx-overlay');
-        document.getElementById('gta-main-title').textContent = pick.title;
-        document.getElementById('gta-main-title').style.color = pick.color;
-        document.getElementById('gta-sub-text').textContent = pick.sub;
-        document.getElementById('gta-stars').classList.toggle('hidden', !pick.stars);
+        document.getElementById('gta-main-title').textContent = 'WASTED';
+        document.getElementById('gta-main-title').style.color = '#ef4444';
+        document.getElementById('gta-sub-text').textContent = eliminated;
+        document.getElementById('gta-stars').classList.add('hidden');
         ov.classList.add('active');
-        overlayTimer = setTimeout(() => ov.classList.remove('active'), 1100);
+        overlayTimer = setTimeout(() => ov.classList.remove('active'), 1450);
         return;
       }
 
@@ -1706,23 +1759,45 @@
       spawnParticles(sqEl, theme);
 
       if (theme === 'regular') {
-        spawnSamuraiSlash(sqEl);
+        if (attacker && attacker.type !== 'p') {
+          const bolt = document.getElementById('lightning-overlay');
+          bolt.classList.remove('active');
+          void bolt.offsetWidth;
+          bolt.classList.add('active');
+          overlayTimer = setTimeout(() => bolt.classList.remove('active'), 780);
+        } else {
+          spawnSamuraiSlash(sqEl);
+        }
       } else if (theme === 'amongus' && attacker && victim) {
         const ov = document.getElementById('amongus-kill-overlay');
         document.getElementById('au-killer-slot').innerHTML = getPieceSVG('amongus', attacker.color, attacker.type);
         document.getElementById('au-victim-slot').innerHTML = getPieceSVG('amongus', victim.color, victim.type);
         document.getElementById('au-kill-subtitle').textContent =
-          `${attacker.color === 'w' ? 'Cyan' : 'Crimson'} ${attacker.type.toUpperCase()} eliminated ${victim.color === 'w' ? 'Cyan' : 'Crimson'} ${victim.type.toUpperCase()}`;
+          `${attacker.color === 'w' ? 'Cyan' : 'Crimson'} ${pieceDisplayName(attacker)} eliminated ${victim.color === 'w' ? 'Cyan' : 'Crimson'} ${pieceDisplayName(victim)}`;
         ov.classList.add('active');
         overlayTimer = setTimeout(() => ov.classList.remove('active'), 1200);
       } else if (theme === 'cat' && victim) {
-        const ov = document.getElementById('sad-cat-overlay');
-        document.getElementById('sad-cat-caption').textContent =
-          `Meow... poor ${victim.color === 'w' ? 'Cream' : 'Midnight'} piece got eaten!`;
+        const ov = document.getElementById('cat-capture-overlay');
+        const image = document.getElementById('cat-capture-image');
+        image.src = `https://cataas.com/cat?width=720&height=720&fit=cover&v=${Date.now()}-${Math.random()}`;
+        document.getElementById('cat-capture-caption').textContent = eliminated;
         ov.classList.add('active');
-        overlayTimer = setTimeout(() => ov.classList.remove('active'), 1100);
-      } else if (theme === 'brainrot') {
-        showBrainrotToast('💀', 'FANUM TAXED!');
+        overlayTimer = setTimeout(() => ov.classList.remove('active'), 1550);
+      } else if (theme === 'brainrot' && victim) {
+        const ids = [
+          '7126818944257395006', '11329767263940517307', '16298662756868591035',
+          '4048014959117137550', '18166039960706773124', '14448343783727189213',
+          '11699685770206100147', '1323694713033139098'
+        ];
+        const gifId = ids[Math.floor(Math.random() * ids.length)];
+        document.getElementById('brainrot-kill-gif').src = `https://tenor.com/embed/${gifId}`;
+        document.getElementById('brainrot-kill-caption').textContent = `${eliminated} 💀 FANUM TAXED!`;
+        const ov = document.getElementById('brainrot-kill-overlay');
+        ov.classList.add('active');
+        overlayTimer = setTimeout(() => {
+          ov.classList.remove('active');
+          document.getElementById('brainrot-kill-gif').src = 'about:blank';
+        }, 1900);
       }
     }
 

@@ -110,6 +110,33 @@
       --border-board: #c026d3;
     }
 
+    body.theme-avengers {
+      --bg-app: #080f20;
+      --bg-panel: #14233d;
+      --text-main: #f8fafc;
+      --text-muted: #93c5fd;
+      --accent: #fbbf24;
+      --sq-light: #dbeafe;
+      --sq-dark: #991b1b;
+      --sq-highlight: rgba(250, 204, 21, 0.55);
+      --sq-selected: rgba(56, 189, 248, 0.58);
+      --border-board: #d4a72c;
+      --font-display: Impact, 'Arial Black', sans-serif;
+    }
+
+    body.theme-3d {
+      --bg-app: #101827;
+      --bg-panel: #1d2b3d;
+      --text-main: #f8fafc;
+      --text-muted: #a5b4c7;
+      --accent: #38bdf8;
+      --sq-light: #d7e5ef;
+      --sq-dark: #36556d;
+      --sq-highlight: rgba(250, 204, 21, 0.55);
+      --sq-selected: rgba(34, 211, 238, 0.58);
+      --border-board: #6b879e;
+    }
+
     /* =========================================================================
        RESET & RESPONSIVE LAYOUT UTILITIES
        ========================================================================= */
@@ -422,6 +449,41 @@
       grid-template-rows: repeat(8, 1fr);
       touch-action: manipulation;
     }
+
+    body.theme-3d #board-wrapper {
+      perspective: 1050px;
+      perspective-origin: 50% 38%;
+      overflow: visible;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      margin: 1.5rem auto 2.2rem;
+    }
+    body.theme-3d #chess-board {
+      transform: rotateX(24deg) scale(0.94);
+      transform-origin: center center;
+      border: 8px solid #7893a8;
+      border-radius: 7px;
+      box-shadow: 0 24px 0 #263e52, 0 34px 24px rgba(0,0,0,.58), inset 0 0 0 2px rgba(255,255,255,.35);
+      overflow: hidden;
+    }
+    body.theme-3d .piece-container {
+      transform: translateY(-7px) scale(1.06);
+      filter: drop-shadow(0 9px 3px rgba(0,0,0,.58)) drop-shadow(0 1px 1px rgba(255,255,255,.22));
+    }
+    body.theme-3d .piece-container svg { overflow: visible; }
+    body.theme-3d .square { box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), inset 0 -5px 9px rgba(0,0,0,.12); }
+    body.theme-3d .square:hover .piece-container { transform: translateY(-12px) scale(1.1); }
+    body.theme-3d .square .piece-container { transform-style: preserve-3d; }
+    body.theme-3d .captured-mini { filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+    body.theme-avengers .square.light {
+      background-image: linear-gradient(135deg, rgba(255,255,255,.16), transparent 58%), repeating-linear-gradient(45deg, transparent 0 13px, rgba(255,255,255,.035) 13px 14px);
+    }
+    body.theme-avengers .square.dark {
+      background-image: radial-gradient(circle at 50% 45%, rgba(248,190,55,.2), transparent 65%), linear-gradient(145deg, rgba(0,0,0,.1), transparent);
+    }
+    body.theme-avengers .brand-badge { background: linear-gradient(145deg,#dc2626,#1d4ed8) !important; border: 2px solid #fbbf24; }
+    body.theme-avengers .piece-container { filter: drop-shadow(0 0 5px rgba(250,204,21,.32)) drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
 
     .square {
       position: relative;
@@ -1059,6 +1121,8 @@
         <option value="cat">🐱 Cat World</option>
         <option value="gta">🕶️ GTA Style</option>
         <option value="brainrot">🗿 Brainrot</option>
+        <option value="avengers">🛡️ Avengers Chess</option>
+        <option value="3d">♟️ 3D Chess</option>
       </select>
 
       <select id="mode-select" class="ctrl-select" aria-label="Play Mode">
@@ -1268,38 +1332,14 @@
       });
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-        try {
-          const swScript = `
-            const CACHE = 'galathea-galilee-chess-v1';
-            self.addEventListener('install', (event) => {
-              self.skipWaiting();
-              event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./']).catch(() => {})));
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('fetch', (event) => {
-              event.respondWith(
-                caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
-                  if (res && res.status === 200 && res.type === 'basic') {
-                    const copy = res.clone();
-                    caches.open(CACHE).then((c) => c.put(event.request, copy));
-                  }
-                  return res;
-                }).catch(() => cached))
-              );
-            });
-          `;
-          const swBlob = new Blob([swScript], { type: 'application/javascript' });
-          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).then(() => {
-            badge.textContent = 'Offline Cached';
-          }).catch(() => {
-            badge.textContent = 'PWA Ready';
-          });
-        } catch (_err) {
+        navigator.serviceWorker.register('./service-worker.js', { scope: './' }).then((registration) => {
+          badge.textContent = 'PWA Ready · Offline Cache';
+          registration.update().catch(() => {});
+        }).catch(() => {
           badge.textContent = 'PWA Ready';
-        }
+        });
       }
+
     })();
 
     /* =========================================================================
@@ -1309,6 +1349,17 @@
       constructor() {
         this.ctx = null;
         this.muted = false;
+        this.meowAudio = new Audio('./meow.wav');
+        this.meowAudio.preload = 'auto';
+      }
+
+      playMeow() {
+        if (this.muted) return;
+        try {
+          const sound = this.meowAudio.cloneNode();
+          sound.volume = 0.72;
+          sound.play().catch(() => {});
+        } catch (_err) {}
       }
 
       unlock() {
@@ -1349,9 +1400,7 @@
         if (theme === 'minecraft') {
           this.tone(220, 'square', 0.08, 0.1, 140);
         } else if (theme === 'cat') {
-          const f = 510 + Math.random() * 130;
-          this.tone(f, 'triangle', 0.13, 0.15, f * 1.4, 0);
-          this.tone(f * 1.4, 'sine', 0.17, 0.13, f * 0.85, 0.1);
+          this.playMeow();
         } else if (theme === 'amongus') {
           this.tone(300, 'triangle', 0.09, 0.13, 180);
         } else if (theme === 'gta') {
@@ -1400,8 +1449,7 @@
           this.tone(150, 'square', 0.11, 0.16, 70, 0);
           this.tone(987, 'sine', 0.15, 0.13, 1318, 0.09);
         } else if (theme === 'cat') {
-          this.tone(740, 'triangle', 0.24, 0.18, 420, 0);
-          this.tone(420, 'sine', 0.32, 0.16, 290, 0.2);
+          // The per-move meow is played once in executeMove(), including captures.
         } else if (theme === 'gta') {
           if (gtaTag === 'RESPECT') {
             this.tone(523.25, 'triangle', 0.13, 0.16, null, 0);
@@ -1446,7 +1494,9 @@
       minecraft: { tagline: 'Overworld vs Nether • Creeper Pawns & Block Royals', w: 'Overworld', b: 'Nether Mobs' },
       cat: { tagline: 'Purr-fect Kingdom • Meow Moves & Sad Cat Captures', w: 'Cream Kitties', b: 'Midnight Cats' },
       gta: { tagline: 'Vice & San Andreas • Hustler Pawns & Random GTA FX', w: 'Grove Crew', b: 'Syndicate' },
-      brainrot: { tagline: 'Ohio Brainrot • Meme Pawns & Random Sound Effects', w: 'Sigma Side', b: 'Rizz Side' }
+      brainrot: { tagline: 'Ohio Brainrot • Meme Pawns & Random Sound Effects', w: 'Sigma Side', b: 'Rizz Side' },
+      avengers: { tagline: 'Avengers Assemble • Earth’s Mightiest Chessboard', w: 'Avengers', b: 'Hydra' },
+      '3d': { tagline: 'Sculpted 3D Chess • Textured Marble & Obsidian Pieces', w: 'Ivory Marble', b: 'Black Obsidian' }
     };
 
     function getPalette(theme, color) {
@@ -1456,6 +1506,8 @@
       if (theme === 'cat') return { fill: isW ? '#fff1f2' : '#4c1d95', stroke: isW ? '#831843' : '#f5d0fe', accent: isW ? '#f472b6' : '#c084fc' };
       if (theme === 'gta') return { fill: isW ? '#34d399' : '#f59e0b', stroke: '#090d12', accent: isW ? '#fef08a' : '#ef4444' };
       if (theme === 'brainrot') return { fill: isW ? '#22d3ee' : '#e879f9', stroke: '#1a0b2e', accent: isW ? '#fde047' : '#4ade80' };
+      if (theme === 'avengers') return { fill: isW ? '#dc2626' : '#172554', stroke: isW ? '#fbbf24' : '#93c5fd', accent: isW ? '#fef3c7' : '#60a5fa' };
+      if (theme === '3d') return { fill: isW ? '#f8fafc' : '#1e293b', stroke: isW ? '#64748b' : '#cbd5e1', accent: isW ? '#38bdf8' : '#94a3b8' };
       return { fill: isW ? '#ffffff' : '#1e293b', stroke: isW ? '#1e293b' : '#f8fafc', accent: isW ? '#cbd5e1' : '#475569' };
     }
 
@@ -1578,8 +1630,39 @@
       return getStandardChessSVG('p', palette);
     }
 
+    let chessPieceTextureId = 0;
+    function get3DChessSVG(color, type) {
+      const uid = 'chessmat' + (++chessPieceTextureId);
+      const white = color === 'w';
+      const fill = white ? `url(#${uid}ivoryVeins)` : `url(#${uid}obsidianGrain)`;
+      const edge = white ? '#777b80' : '#05080d';
+      const shine = white ? 'rgba(255,255,255,.78)' : 'rgba(190,215,238,.42)';
+      const base = `<ellipse cx="50" cy="88" rx="30" ry="5" fill="#000" opacity=".32"/><path d="M20 78 Q20 74 25 74 H75 Q80 74 80 78 L76 86 Q50 92 24 86 Z" fill="${fill}" stroke="${edge}" stroke-width="2.8"/><path d="M25 78 H75" stroke="${shine}" stroke-width="2" opacity=".7"/>`;
+      const shapes = {
+        p: `<circle cx="50" cy="29" r="13" fill="${fill}" stroke="${edge}" stroke-width="3"/><path d="M39 43 Q50 38 61 43 L68 75 H32 Z" fill="${fill}" stroke="${edge}" stroke-width="3"/><path d="M39 47 Q50 43 61 47" fill="none" stroke="${shine}" stroke-width="2"/>`,
+        r: `<path d="M29 20 H39 V30 H46 V20 H54 V30 H61 V20 H71 V40 L65 46 L68 75 H32 L35 46 L29 40 Z" fill="${fill}" stroke="${edge}" stroke-width="3" stroke-linejoin="round"/><path d="M34 48 H66 M36 54 H64" stroke="${shine}" stroke-width="2" opacity=".65"/>`,
+        n: `<path d="M31 75 L35 52 Q26 43 31 31 L42 17 L52 25 Q73 25 72 49 L65 75 Z" fill="${fill}" stroke="${edge}" stroke-width="3" stroke-linejoin="round"/><path d="M39 34 Q49 28 59 39 L56 50 Q48 45 40 48 Z" fill="${white?'#b7a98f':'#111923'}" opacity=".7"/><circle cx="51" cy="35" r="2.8" fill="${white?'#242424':'#e8eef5'}"/><path d="M39 57 Q51 52 63 58" fill="none" stroke="${shine}" stroke-width="2"/>`,
+        b: `<path d="M50 17 C67 31 67 48 58 60 L66 75 H34 L42 60 C33 48 33 31 50 17 Z" fill="${fill}" stroke="${edge}" stroke-width="3"/><circle cx="50" cy="15" r="5" fill="${fill}" stroke="${edge}" stroke-width="2.5"/><path d="M50 29 L50 48 M42 39 H58" stroke="${shine}" stroke-width="2.6" stroke-linecap="round"/>`,
+        q: `<path d="M24 30 L34 50 L41 25 L50 48 L59 25 L66 50 L76 30 L69 75 H31 Z" fill="${fill}" stroke="${edge}" stroke-width="3" stroke-linejoin="round"/><path d="M24 30 L20 22 M41 25 L39 16 M59 25 L61 16 M76 30 L80 22" stroke="${edge}" stroke-width="3"/><circle cx="20" cy="20" r="4" fill="${fill}" stroke="${edge}" stroke-width="2"/><circle cx="39" cy="14" r="4" fill="${fill}" stroke="${edge}" stroke-width="2"/><circle cx="61" cy="14" r="4" fill="${fill}" stroke="${edge}" stroke-width="2"/><circle cx="80" cy="20" r="4" fill="${fill}" stroke="${edge}" stroke-width="2"/>`,
+        k: `<path d="M50 8 V28 M41 18 H59" stroke="${fill}" stroke-width="7" stroke-linecap="round"/><path d="M50 8 V28 M41 18 H59" stroke="${edge}" stroke-width="2.5" stroke-linecap="round"/><path d="M31 39 Q31 27 50 27 Q69 27 69 39 L64 75 H36 Z" fill="${fill}" stroke="${edge}" stroke-width="3"/><path d="M36 49 H64" stroke="${shine}" stroke-width="2.5"/>`
+      };
+      return `<svg viewBox="0 0 100 100" width="100%" height="100%" role="img" aria-label="${white?'Ivory marble':'Obsidian'} ${type}">
+        <defs>
+          <linearGradient id="${uid}ivoryMarble" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef7"/><stop offset=".32" stop-color="#e7e1d3"/><stop offset=".58" stop-color="#fffdf3"/><stop offset="1" stop-color="#aaa99f"/></linearGradient>
+          <linearGradient id="${uid}obsidianStone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#65717d"/><stop offset=".24" stop-color="#202b37"/><stop offset=".55" stop-color="#080d14"/><stop offset=".82" stop-color="#354454"/><stop offset="1" stop-color="#05080c"/></linearGradient>
+          <pattern id="${uid}ivoryVeins" width="38" height="28" patternUnits="userSpaceOnUse"><rect width="38" height="28" fill="url(#${uid}ivoryMarble)"/><path d="M-4 8 Q8 1 17 10 T42 7 M-6 22 Q8 14 20 22 T42 19" fill="none" stroke="#8d887c" stroke-width=".8" opacity=".24"/><circle cx="8" cy="5" r=".8" fill="#777" opacity=".22"/></pattern>
+          <pattern id="${uid}obsidianGrain" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="url(#${uid}obsidianStone)"/><path d="M-3 15 L15 -3 M5 21 L21 5" stroke="#b5c6d8" stroke-width=".7" opacity=".16"/><circle cx="5" cy="5" r=".8" fill="#dbeafe" opacity=".2"/></pattern>
+          <filter id="${uid}pieceBevel" x="-35%" y="-35%" width="170%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.3" result="blur"/><feOffset in="blur" dx="1.2" dy="2" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".5"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g filter="url(#${uid}pieceBevel)">${base}${shapes[type]||shapes.p}</g>
+        <g opacity="${white?'.42':'.5'}" pointer-events="none">${white?'<path d="M34 47 Q30 60 36 73 M43 25 Q38 32 41 39" fill="none" stroke="url(#${uid}ivoryMarble)" stroke-width="2"/>':'<path d="M34 47 Q30 60 36 73 M43 25 Q38 32 41 39" fill="none" stroke="#d9e7f5" stroke-width="1.5" opacity=".28"/>'}</g>
+        <path d="M25 84 Q50 91 75 84" fill="none" stroke="${shine}" stroke-width="1.5" opacity=".7"/>
+      </svg>`;
+    }
+
     function getPieceSVG(theme, color, type) {
       const palette = getPalette(theme, color);
+      if (theme === '3d') return get3DChessSVG(color, type);
       if (type === 'p') return getPawnSVG(theme, color, palette);
       return getStandardChessSVG(type, palette);
     }
@@ -1779,7 +1862,7 @@
       } else if (theme === 'cat' && victim) {
         const ov = document.getElementById('cat-capture-overlay');
         const image = document.getElementById('cat-capture-image');
-        image.src = `https://cataas.com/cat?width=720&height=720&fit=cover&v=${Date.now()}-${Math.random()}`;
+        image.src = `https://cataas.com/cat?width=720&height=720&fit=cover`; 
         document.getElementById('cat-capture-caption').textContent = eliminated;
         ov.classList.add('active');
         overlayTimer = setTimeout(() => ov.classList.remove('active'), 1550);
@@ -2677,10 +2760,11 @@
       renderAll();
 
       const targetEl = getSqEl(move.to.r, move.to.c);
+      if (theme === 'cat') sfx.playMeow();
       if (res.capturedPiece) {
         triggerCaptureFX(targetEl, res.attacker, res.capturedPiece, theme);
       } else {
-        const br = sfx.playMove(theme);
+        const br = theme === 'cat' ? null : sfx.playMove(theme);
         if (theme === 'brainrot' && br) {
           showBrainrotToast(br.emoji, br.text);
         }

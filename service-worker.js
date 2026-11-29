@@ -1,5 +1,5 @@
-const CACHE_NAME = 'galathea-galilee-chess-v2';
-const CORE_ASSETS = ['./', './index.html', './meow.wav'];
+const CACHE_NAME = 'galathea-galilee-chess-v3';
+const CORE_ASSETS = ['./', './index.html', './meow.mp3'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
